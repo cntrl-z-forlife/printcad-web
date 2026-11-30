@@ -184,8 +184,14 @@ def cmd_run(args: argparse.Namespace) -> int:
 
 
 def _attempt_succeeded(sess: Session, snapshot: dict[str, str | None], agent: Agent) -> bool:
-    """A previous inspect must not count. This model has to call tools and rewrite the report."""
-    if agent.tool_calls_made <= 0 or (not agent.finish_ok and retryable_failure(agent.finish_summary, 0)):
+    """A previous inspect must not count. This model has to call tools and rewrite the report.
+
+    Pass the real tool_calls_made so a valid STEP produced before max_iters is not discarded
+    just because the summary has no explicit finish(ok=true) and tool_calls==0 was hard-coded.
+    """
+    if agent.tool_calls_made <= 0 or (
+        not agent.finish_ok and retryable_failure(agent.finish_summary, agent.tool_calls_made)
+    ):
         return False
     report = sess.report()
     if not report or not report.ok or not sess.step_path.exists():
@@ -214,12 +220,15 @@ def _snapshot(sess: Session) -> dict[str, str | None]:
         sess.meta_path,
         sess.report_path,
         sess.step_path,
+        sess.step_path.parent / "preview.svg",
+        sess.step_path.parent / "preview.html",
     ]
     saved: dict[str, str | None] = {}
     for path in paths:
-        saved[str(path)] = path.read_text() if path.exists() and path.suffix != ".step" else None
         if path.suffix == ".step":
             saved[str(path)] = path.read_bytes().hex() if path.exists() else None
+        else:
+            saved[str(path)] = path.read_text() if path.exists() else None
     return saved
 
 

@@ -68,7 +68,10 @@ def regular_dodecahedron(edge_mm: float):
 
 
 def _dodeca_faces(pts) -> list[list[int]]:
-    """Pentagon vertex cycles by nearest-neighbor walk on the 20-vertex set."""
+    """Pentagon vertex cycles by full backtracking over degree-3 neighbors.
+
+    Collects every unique 5-cycle, then orients each face normal outward from the origin.
+    """
     n = len(pts)
     edge = min(
         (pts[i] - pts[j]).length
@@ -82,32 +85,62 @@ def _dodeca_faces(pts) -> list[list[int]]:
             if abs((pts[i] - pts[j]).length - edge) <= tol:
                 nbrs[i].append(j)
                 nbrs[j].append(i)
-    faces: list[tuple[int, ...]] = []
+    faces: list[list[int]] = []
     seen: set[frozenset[int]] = set()
+
+    def walk(path: list[int]) -> None:
+        if len(path) == 5:
+            if path[0] in nbrs[path[-1]] and len(set(path)) == 5:
+                key = frozenset(path)
+                if key not in seen:
+                    seen.add(key)
+                    faces.append(list(path))
+            return
+        cur = path[-1]
+        for nxt in nbrs[cur]:
+            if nxt in path:
+                continue
+            path.append(nxt)
+            walk(path)
+            path.pop()
+
     for a in range(n):
         for b in nbrs[a]:
-            for c in nbrs[b]:
-                if c == a:
-                    continue
-                cycle = _pentagon(a, b, c, nbrs)
-                if not cycle:
-                    continue
-                key = frozenset(cycle)
-                if key in seen:
-                    continue
-                seen.add(key)
-                faces.append(tuple(cycle))
+            walk([a, b])
     if len(faces) != 12:
         raise RuntimeError(f"dodecahedron face walk produced {len(faces)} faces, expected 12")
-    return [list(f) for f in faces]
+    return [_orient_outward(idx, pts) for idx in faces]
+
+
+def _orient_outward(idx: list[int], pts) -> list[int]:
+    """Ensure the face normal points away from the origin (outward)."""
+    p0, p1, p2 = pts[idx[0]], pts[idx[1]], pts[idx[2]]
+    e1 = p1 - p0
+    e2 = p2 - p0
+    try:
+        normal = e1.cross(e2)
+    except Exception:
+        # Fallback if Vector.cross is unavailable: treat as already oriented
+        return idx
+    # Face centroid should point roughly the same way as an outward normal
+    center = p0
+    for i in idx[1:]:
+        center = center + pts[i]
+    try:
+        center = center / len(idx)
+        if normal.dot(center) < 0:
+            return list(reversed(idx))
+    except Exception:
+        pass
+    return idx
 
 
 def _pentagon(a: int, b: int, c: int, nbrs: list[list[int]]) -> list[int] | None:
+    """Deprecated greedy walker; kept for callers. Prefer the backtracking in _dodeca_faces."""
     cycle = [a, b, c]
     for _ in range(2):
         prev, cur = cycle[-2], cycle[-1]
         nxts = [n for n in nbrs[cur] if n != prev]
-        # pick the neighbor that continues a pentagon (still connected to start later)
         found = None
         for n in nxts:
             if n in cycle:
@@ -179,6 +212,12 @@ class _Selectable:
 
     def __len__(self):
         return len(self._edges)
+
+    def __getitem__(self, key):
+        result = self._edges[key]
+        if isinstance(key, slice):
+            return _Selectable(self._owner, result)
+        return result
 
     def __getattr__(self, name):
         return getattr(self._edges, name)

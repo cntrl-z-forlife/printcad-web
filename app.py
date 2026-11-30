@@ -67,6 +67,7 @@ def _run_printcad(mode: str, text: str, session: Path) -> subprocess.CompletedPr
     env = os.environ.copy()
     env["OPENROUTER_API_KEY"] = API_KEY
     env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
+    # Rely on the environment key; do not put the secret on the command line.
     cmd = [
         sys.executable,
         "-m",
@@ -77,8 +78,6 @@ def _run_printcad(mode: str, text: str, session: Path) -> subprocess.CompletedPr
         "openrouter",
         "--model",
         MODEL,
-        "--api-key",
-        API_KEY,
         "--session",
         str(session),
         "--assume-defaults",
@@ -102,7 +101,7 @@ if generate and prompt.strip():
     st.session_state.session_dir = tmp
     session = Path(tmp) / "session"
     session.mkdir()
-    with st.spinner("Running printcad agent (may try multiple free models)..."):
+    with st.spinner(f"Running printcad agent (model `{MODEL}`; multi-model fallback is available via the CLI `printcad.sh`)..."):
         try:
             proc = _run_printcad("new", prompt.strip(), session)
         except subprocess.TimeoutExpired:
@@ -165,13 +164,14 @@ if session and session.exists():
 st.sidebar.header("About")
 st.sidebar.markdown(
     """
-This is a thin web wrapper around [printcad](https://github.com/your-org/printcad).
+This is a thin web wrapper around the printcad text-to-STEP pipeline (static browser demo is the primary interface).
 
 - Uses free OpenRouter models with tool calling.
 - Source of truth remains `model.py` + `params.json`.
 - STEP is intended for Fusion 360 finishing.
 - Use a **limited, time-expiring** OpenRouter key.
 - Keep the repo **private**.
+- The API key is read from the environment, never passed on the command line.
     """
 )
 st.sidebar.caption(f"Model: `{MODEL}`")

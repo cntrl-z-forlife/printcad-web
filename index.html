@@ -7,7 +7,7 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <title>printcad — browser WASM demo</title>
-  <link rel="stylesheet" href="style.css?v=20261020" />
+  <link rel="stylesheet" href="style.css?v=20261130" />
   <script src="https://cdn.jsdelivr.net/pyodide/v0.29.5/full/pyodide.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.min.js"></script>
 </head>
@@ -28,7 +28,6 @@
         <option value="cohere/north-mini-code:free">North Mini Code (free)</option>
         <option value="poolside/laguna-s-2.1:free">Laguna S 2.1 (free)</option>
         <option value="google/gemma-4-31b-it:free">Gemma 4 31B (free)</option>
-        <option value="minimax/minimax-m3.1-flash:free">MiniMax M3.1 Flash (free)</option>
         <option value="openrouter/free" selected>openrouter/free (any free)</option>
         <option value="custom">Custom…</option>
       </select>
@@ -44,6 +43,7 @@
     </label>
     <button id="runBtn" disabled>Generate</button>
     <button id="editBtn" disabled>Second take</button>
+    <button id="resetBtn" type="button">New Part / Reset</button>
   </section>
 
   <section id="ask-area" class="hidden">
@@ -75,6 +75,6 @@
     </details>
   </section>
 
-  <script src="app.js?v=20261030-params2"></script>
+  <script src="app.js?v=20261130-fixes"></script>
 </body>
 </html>

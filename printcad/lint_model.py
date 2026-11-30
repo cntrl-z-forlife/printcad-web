@@ -18,8 +18,6 @@ HINT_BUILDER_ADD = (
 def lint_model(code: str) -> str | None:
     if "def build(" not in code:
         return "ERROR: model.py must define build(params)"
-    if re.search(r"\bpart\s*\+=", code) and "BuildPart" in code:
-        return HINT_BUILDER_ADD
     if re.search(r"\b(from\s+build123d\.operations_generic\s+import\s+[^\n]*\bhull\b|\bimport\s+hull\b)", code):
         return (
             "ERROR: hull is not in this build123d (operations_generic has no hull). "
@@ -45,19 +43,24 @@ def lint_model(code: str) -> str | None:
 
 
 def _builder_aliases(tree: ast.AST) -> set[str]:
-    names = {"part"} if _uses_buildpart(tree) else set()
+    """Only actual BuildPart context variables: `with BuildPart() as name:` and `name = BuildPart()`.
+
+    Do not treat a later `part = bp.part` as a builder, so `part += other` after extraction is allowed.
+    """
+    names: set[str] = set()
     for node in ast.walk(tree):
-        # with BuildPart() as foo
+        # with BuildPart() as foo:
         if isinstance(node, ast.With):
             for item in node.items:
                 call = item.context_expr
                 if _is_buildpart_call(call) and item.optional_vars and isinstance(item.optional_vars, ast.Name):
                     names.add(item.optional_vars.id)
+        # name = BuildPart()
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call) and _is_buildpart_call(node.value):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    names.add(target.id)
     return names
-
-
-def _uses_buildpart(tree: ast.AST) -> bool:
-    return any(_is_buildpart_call(n) or (isinstance(n, ast.Name) and n.id == "BuildPart") for n in ast.walk(tree))
 
 
 def _is_buildpart_call(node: ast.AST) -> bool:

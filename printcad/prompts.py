@@ -57,7 +57,7 @@ def build(params: dict):
 
 Print-aware defaults unless the user overrides:
 - FDM walls >= 1.6 mm
-- Printed clearance holes slightly oversized (M4 clearance ~3.4–3.5 mm)
+- Printed clearance holes slightly oversized (M3 ~3.4 mm, M4 ~4.4 mm, M5 ~5.4 mm)
 - Fillets/chamfers after the main cuts
 - Model holes as through-holes, not helical threads
 - One body unless the user asked for a lid/base split

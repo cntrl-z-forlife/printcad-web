@@ -177,13 +177,29 @@ class Agent:
                 self.session.write_model(code)
                 return f"wrote model.py ({len(code)} chars)"
             if name == "apply_patch":
-                msg = self.session.apply_replace(args["target"], args["old_str"], args["new_str"])
-                if args.get("target") == "model.py":
+                target = args.get("target") or "model.py"
+                old = args.get("old_str") or ""
+                new = args.get("new_str") or ""
+                if not old:
+                    return "ERROR: old_str is empty"
+                if target == "model.py":
                     from printcad.lint_model import lint_model
 
-                    problem = lint_model(self.session.model_path.read_text())
+                    if not self.session.model_path.exists():
+                        return "ERROR: model.py does not exist yet"
+                    text = self.session.model_path.read_text()
+                    count = text.count(old)
+                    if count == 0:
+                        return "ERROR: old_str not found in model.py"
+                    if count > 1:
+                        return f"ERROR: old_str found {count} times in model.py; make it unique"
+                    proposed = text.replace(old, new, 1)
+                    problem = lint_model(proposed)
                     if problem:
-                        return problem
+                        return problem  # do not write broken code
+                    self.session.write_model(proposed)
+                    return "patched model.py"
+                msg = self.session.apply_replace(target, old, new)
                 return msg
             if name == "run_model":
                 report = runner.run_model(self.session)
@@ -200,7 +216,7 @@ class Agent:
                 suggested = case_params_from_device(found)
                 return json.dumps({"found": True, "device": found, "suggested_case_params": suggested})
             if name == "ask_user":
-                questions = [str(q) for q in (args.get("questions") or [])]
+                questions = _normalize_questions(args)
                 assumptions = [str(a) for a in (args.get("assumptions") or [])]
                 if self.assume_defaults or self.ask is None:
                     payload = {
@@ -222,6 +238,50 @@ class Agent:
             return f"unknown tool {name}"
         except Exception as exc:
             return f"ERROR: {exc}"
+
+
+def _normalize_questions(args: dict[str, Any]) -> list[str]:
+    """Normalize ask_user questions the same way the browser app does.
+
+    Handles singular `question`, bare strings (does NOT iterate characters),
+    stringified JSON arrays, and dicts with question/text/prompt keys.
+    """
+    raw = args.get("questions") or args.get("question") or args.get("q") or []
+    if isinstance(raw, str):
+        trimmed = raw.strip()
+        if trimmed.startswith("[") or trimmed.startswith("{"):
+            try:
+                raw = json.loads(trimmed)
+            except Exception:
+                pass
+    items = raw if isinstance(raw, list) else [raw]
+    out: list[str] = []
+    for item in items:
+        if not item:
+            continue
+        if isinstance(item, str):
+            t = item.strip()
+            if t.startswith("[") or t.startswith("{"):
+                try:
+                    parsed = json.loads(t)
+                    if isinstance(parsed, list):
+                        out.extend(_normalize_questions({"questions": parsed}))
+                        continue
+                except Exception:
+                    pass
+            out.append(item)
+        elif isinstance(item, dict):
+            text = (
+                item.get("question")
+                or item.get("text")
+                or item.get("q")
+                or item.get("prompt")
+                or json.dumps(item)
+            )
+            out.append(str(text))
+    if not out and isinstance(args.get("question"), str):
+        out.append(args["question"])
+    return out
 
 
 def _short_args(args: dict[str, Any]) -> str:

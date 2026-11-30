@@ -27,13 +27,10 @@ python -m http.server 8000
 5. Use **New Part / Reset** to clear the session without reloading Pyodide.
 
 
-## What is still Python
-
-Only the generated `model.py` and the one-time execution of it inside Pyodide. The harness, tool dispatch, OpenRouter client, session state, and UI are plain JavaScript.
 
 ## Limitations
 
-- First load of OCP.wasm is large and slow.
+- First load of OCP.wasm is slow.
 - Inspect returns bbox, validity, volume, and solid count (the CLI also does prompt-vs-STEP checks).
 - `ask_user` renders an interactive form in the browser and waits for answers (or defaults). It is no longer defaults-only.
 - Browser CORS and OpenRouter rate limits apply. When using `openrouter/free` the agent retries across the free model list on 429/5xx/timeouts.

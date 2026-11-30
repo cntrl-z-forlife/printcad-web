@@ -9,7 +9,10 @@ from pathlib import Path
 try:
     import tomllib
 except ModuleNotFoundError:  # Python 3.10
-    tomllib = None  # type: ignore[assignment]
+    try:
+        import tomli as tomllib  # type: ignore[import-not-found]
+    except ModuleNotFoundError:
+        tomllib = None  # type: ignore[assignment]
 
 PLACEHOLDER_KEY = "PASTE_OPENROUTER_API_KEY"
 
@@ -142,12 +145,16 @@ def _loads_toml(text: str) -> dict:
 
 
 def _parse_simple_toml(text: str) -> dict:
-    """Enough of TOML for the flat printcad.toml schema on Python 3.10."""
+    """Enough of TOML for the flat printcad.toml schema on Python 3.10.
+
+    Strips inline `#` comments that appear outside quotes so a trailing comment
+    does not poison the value.
+    """
     data: dict = {}
     lines = text.splitlines()
     index = 0
     while index < len(lines):
-        raw = lines[index].strip()
+        raw = _strip_inline_comment(lines[index]).strip()
         index += 1
         if not raw or raw.startswith("#"):
             continue
@@ -162,7 +169,7 @@ def _parse_simple_toml(text: str) -> dict:
             while "]" not in body:
                 if index >= len(lines):
                     raise ValueError(f"unclosed array for {key}")
-                body += "\n" + lines[index]
+                body += "\n" + _strip_inline_comment(lines[index])
                 index += 1
             inner = body[body.index("[") + 1 : body.rindex("]")]
             for part in inner.split(","):
@@ -173,6 +180,22 @@ def _parse_simple_toml(text: str) -> dict:
             continue
         data[key] = _parse_scalar(value)
     return data
+
+
+def _strip_inline_comment(line: str) -> str:
+    """Remove a `#` comment that is not inside single or double quotes."""
+    out = []
+    quote: str | None = None
+    for ch in line:
+        if quote is None and ch == "#":
+            break
+        if ch in ("'", '"'):
+            if quote is None:
+                quote = ch
+            elif quote == ch:
+                quote = None
+        out.append(ch)
+    return "".join(out)
 
 
 def _parse_scalar(value: str):
